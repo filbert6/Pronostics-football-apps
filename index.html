@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProFoot Analytics Pro — CSV & Poisson</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111a2e;
+      --card-2: #16213a;
+      --border: #243252;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container { max-width: 1180px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #fff; }
+    header h1 span { color: var(--accent); }
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .fetch-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    input[type="url"], input[type="text"], input[type="number"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input:focus { border-color: var(--accent); }
+    .fetch-row input[type="url"] { flex: 1; min-width: 260px; }
+
+    button {
+      background: var(--accent);
+      color: #041222;
+      font-weight: 700;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      transition: opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .status.ok { color: var(--green); }
+    .status.err { color: var(--amber); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field-group label { font-size: 0.82rem; color: var(--muted); }
+
+    .inputs-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .stat-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-box .title { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    .prob-bar-wrap {
+      margin-top: 8px;
+    }
+    .prob-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 3px;
+    }
+    .prob-line .odd { color: var(--accent); font-family: monospace; font-size: 0.82rem; }
+    .bar {
+      height: 7px;
+      background: #0b1120;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .bar > div {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+    }
+    .bar.green > div { background: var(--green); }
+    .bar.amber > div { background: var(--amber); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    td.num { text-align: right; font-family: monospace; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>ProFoot <span>Analytics Pro</span></h1>
+    <span class="badge">CSV Parser & Poisson</span>
+  </header>
+
+  <div class="card">
+    <h2>1. Importer un lien CSV (ex: Football-Data.co.uk)</h2>
+    <div class="fetch-row">
+      <input type="url" id="urlInput" placeholder="Collez l'URL d'un CSV (ex: https://www.football-data.co.uk/mmz4281/2425/E0.csv)" />
+      <button id="fetchBtn" onclick="processCSV()">Analyser & Parser le CSV</button>
+      <button class="btn-secondary" onclick="loadSample()">Exemple Arsenal-Chelsea</button>
+    </div>
+    <div id="fetchStatus" class="status">
+      Collez un lien CSV direct ou API. Si CORS bloque, le script utilisera un proxy pour lire les données brutes.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Paramètres de Match</h2>
+    <div class="grid-2">
+      <div>
+        <div class="field-group">
+          <label>Équipe Domicile</label>
+          <input type="text" id="homeName" value="Domicile" oninput="runModel()" />
+        </div>
+        <div class="inputs-row">
+          <div class="field-group">
+            <label>Buts marqués / match</label>
+            <input type="number" id="homeAtt" step="0.05" value="1.80" oninput="runModel()" />
+          </div>
+          <div class="field-group">
+            <label>Buts encaissés / match</label>
+            <input type="number" id="homeDef" step="0.05" value="1.00" oninput="runModel()" />
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="field-group">
+          <label>Équipe Extérieur</label>
+          <input type="text" id="awayName" value="Extérieur" oninput="runModel()" />
+        </div>
+        <div class="inputs-row">
+          <div class="field-group">
+            <label>Buts marqués / match</label>
+            <input type="number" id="awayAtt" step="0.05" value="1.30" oninput="runModel()" />
+          </div>
+          <div class="field-group">
+            <label>Buts encaissés / match</label>
+            <input type="number" id="awayDef" step="0.05" value="1.40" oninput="runModel()" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:20px;">
+    <div class="stat-box">
+      <div class="title">xG Projetés — FT</div>
+      <div style="font-size:1.35rem; font-weight:700;" id="xgFT">-- vs --</div>
+    </div>
+    <div class="stat-box">
+      <div class="title">xG Projetés — HT</div>
+      <div style="font-size:1.35rem; font-weight:700;" id="xgHT">-- vs --</div>
+    </div>
+    <div class="stat-box">
+      <div class="title">Scénario Principal</div>
+      <div style="font-size:1.35rem; font-weight:700; color:var(--green);" id="topScenario">--</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Marchés Temps Réglementaire (FT)</h2>
+      <div id="ftMarkets"></div>
+    </div>
+    <div class="card">
+      <h2>Marchés Mi-Temps (HT)</h2>
+      <div id="htMarkets"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function factorial(n) {
+    if (n <= 1) return 1;
+    let res = 1;
+    for(let i = 2; i <= n; i++) res *= i;
+    return res;
+  }
+
+  function poisson(k, lambda) {
+    return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorial(k);
+  }
+
+  function fmtPct(p) { return (p * 100).toFixed(1) + "%"; }
+  function fmtOdd(p) { return p > 0.001 ? (1 / p).toFixed(2) : "—"; }
+
+  function renderBar(label, prob, colorClass = "") {
+    const width = Math.min(100, Math.max(0, prob * 100)).toFixed(1);
+    return `
+      <div class="prob-bar-wrap">
+        <div class="prob-line">
+          <span>${label}</span>
+          <span><strong>${fmtPct(prob)}</strong> <span class="odd">(~${fmtOdd(prob)})</span></span>
+        </div>
+        <div class="bar ${colorClass}"><div style="width:${width}%"></div></div>
+      </div>
+    `;
+  }
+
+  function buildMatrix(lH, lA, maxG = 6) {
+    const m = [];
+    for (let i = 0; i <= maxG; i++) {
+      m[i] = [];
+      for (let j = 0; j <= maxG; j++) {
+        m[i][j] = poisson(i, lH) * poisson(j, lA);
+      }
+    }
+    return m;
+  }
+
+  function summarizeMatrix(m) {
+    let p1 = 0, pX = 0, p2 = 0, btts = 0;
+    let o15 = 0, o25 = 0;
+    for (let i = 0; i < m.length; i++) {
+      for (let j = 0; j < m[i].length; j++) {
+        const p = m[i][j];
+        if (i > j) p1 += p;
+        else if (i === j) pX += p;
+        else p2 += p;
+        if (i > 0 && j > 0) btts += p;
+        if (i + j > 1.5) o15 += p;
+        if (i + j > 2.5) o25 += p;
+      }
+    }
+    return { p1, pX, p2, btts, o15, o25 };
+  }
+
+  function runModel() {
+    const homeAtt = Math.max(0.1, parseFloat(document.getElementById("homeAtt").value) || 1.2);
+    const homeDef = Math.max(0.1, parseFloat(document.getElementById("homeDef").value) || 1.2);
+    const awayAtt = Math.max(0.1, parseFloat(document.getElementById("awayAtt").value) || 1.2);
+    const awayDef = Math.max(0.1, parseFloat(document.getElementById("awayDef").value) || 1.2);
+
+    const lHomeFT = (homeAtt + awayDef) / 2;
+    const lAwayFT = (awayAtt + homeDef) / 2;
+
+    document.getElementById("xgFT").textContent = `${lHomeFT.toFixed(2)} — ${lAwayFT.toFixed(2)}`;
+    document.getElementById("xgHT").textContent = `${(lHomeFT/2).toFixed(2)} — ${(lAwayFT/2).toFixed(2)}`;
+
+    const mFT = buildMatrix(lHomeFT, lAwayFT, 6);
+    const sFT = summarizeMatrix(mFT);
+
+    document.getElementById("ftMarkets").innerHTML =
+      renderBar(`1 — Victoire Domicile`, sFT.p1, "green") +
+      renderBar(`X — Match nul`, sFT.pX, "amber") +
+      renderBar(`2 — Victoire Extérieur`, sFT.p2, "") +
+      `<hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">` +
+      renderBar(`Plus de 1.5 buts (Over 1.5)`, sFT.o15, "green") +
+      renderBar(`Plus de 2.5 buts (Over 2.5)`, sFT.o25, "") +
+      renderBar(`Les 2 équipes marquent (BTTS)`, sFT.btts, "green");
+
+    const mHT = buildMatrix(lHomeFT/2, lAwayFT/2, 4);
+    const sHT = summarizeMatrix(mHT);
+    document.getElementById("htMarkets").innerHTML =
+      renderBar(`1 — Domicile mène à la pause`, sHT.p1, "green") +
+      renderBar(`X — Nul à la pause`, sHT.pX, "amber") +
+      renderBar(`2 — Extérieur mène à la pause`, sHT.p2, "");
+
+    const scores = [];
+    for (let i = 0; i <= 5; i++) {
+      for (let j = 0; j <= 5; j++) {
+        scores.push({ score: `${i}-${j}`, p: mFT[i][j] });
+      }
+    }
+    scores.sort((a,b) => b.p - a.p);
+    document.getElementById("topScenario").textContent = scores[0].score + ` (${fmtPct(scores[0].p)})`;
+  }
+
+  // Parse CSV (Football-Data.co.uk format)
+  async function processCSV() {
+    const url = document.getElementById("urlInput").value.trim();
+    const status = document.getElementById("fetchStatus");
+    const btn = document.getElementById("fetchBtn");
+
+    if (!url) return;
+    btn.disabled = true;
+    status.textContent = "Téléchargement & Parsing du CSV...";
+
+    try {
+      let csvText = "";
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error();
+        csvText = await res.text();
+      } catch {
+        const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        const res = await fetch(proxy);
+        csvText = await res.text();
+      }
+
+      const lines = csvText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      if (lines.length < 5) throw new Error("Format CSV invalide");
+
+      const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+      const homeIdx = headers.indexOf("HomeTeam");
+      const awayIdx = headers.indexOf("AwayTeam");
+      const fthgIdx = headers.indexOf("FTHG");
+      const ftagIdx = headers.indexOf("FTAG");
+
+      if (homeIdx === -1 || awayIdx === -1 || fthgIdx === -1 || ftagIdx === -1) {
+        throw new Error("Colonnes standards introuvables (HomeTeam, AwayTeam, FTHG, FTAG)");
+      }
+
+      // Demander les équipes à analyser
+      const hTeam = prompt("Entrez le nom exact de l'équipe domicile :", "Arsenal") || "Arsenal";
+      const aTeam = prompt("Entrez le nom exact de l'équipe extérieur :", "Chelsea") || "Chelsea";
+
+      document.getElementById("homeName").value = hTeam;
+      document.getElementById("awayName").value = aTeam;
+
+      let hScored = 0, hConceded = 0, hCount = 0;
+      let aScored = 0, aConceded = 0, aCount = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        if (cols.length < headers.length) continue;
+
+        const home = cols[homeIdx];
+        const away = cols[awayIdx];
+        const fthg = parseFloat(cols[fthgIdx]);
+        const ftag = parseFloat(cols[ftagIdx]);
+
+        if (isNaN(fthg) || isNaN(ftag)) continue;
+
+        if (home.toLowerCase() === hTeam.toLowerCase()) {
+          hScored += fthg;
+          hConceded += ftag;
+          hCount++;
+        }
+        if (away.toLowerCase() === aTeam.toLowerCase()) {
+          aScored += ftag;
+          aConceded += fthg;
+          aCount++;
+        }
+      }
+
+      if (hCount === 0 || aCount === 0) {
+        throw new Error("Équipes introuvables dans ce fichier CSV.");
+      }
+
+      document.getElementById("homeAtt").value = (hScored / hCount).toFixed(2);
+      document.getElementById("homeDef").value = (hConceded / hCount).toFixed(2);
+      document.getElementById("awayAtt").value = (aScored / aCount).toFixed(2);
+      document.getElementById("awayDef").value = (aConceded / aCount).toFixed(2);
+
+      runModel();
+      status.className = "status ok";
+      status.textContent = `CSV parsé avec succès (${hCount} matchs Dom, ${aCount} matchs Ext analysés).`;
+    } catch (err) {
+      status.className = "status err";
+      status.textContent = "Erreur : " + (err.message || "Le lien CSV n'a pas pu être parsé.");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function loadSample() {
+    document.getElementById("homeName").value = "Arsenal";
+    document.getElementById("awayName").value = "Chelsea";
+    document.getElementById("homeAtt").value = 1.85;
+    document.getElementById("homeDef").value = 0.95;
+    document.getElementById("awayAtt").value = 1.25;
+    document.getElementById("awayDef").value = 1.35;
+    document.getElementById("fetchStatus").className = "status ok";
+    document.getElementById("fetchStatus").textContent = "Exemple chargé manuellement.";
+    runModel();
+  }
+
+  runModel();
+</script>
+</body>
+</html>
