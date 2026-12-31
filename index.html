@@ -374,7 +374,8 @@
     try {
       let csvText = "";
       try {
-        const res = await fetch(url);
+        const res = await fetch('/api/proxy?url=' + encodeURIComponent(url));
+
         if (!res.ok) throw new Error();
         csvText = await res.text();
       } catch {
