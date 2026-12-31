@@ -449,17 +449,7 @@
       btn.disabled = false;
     }
   }
-<script>
-document.getElementById('csvFile').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(event) {
-    const text = event.target.result;
-    parseCSVContent(text);
-  };
-  reader.readAsText(file);
-});
+
 </script>
   
   function loadSample() {
@@ -476,5 +466,16 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
 
   runModel();
 </script>
+  <script>
+document.getElementById('csvFile').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    const text = event.target.result;
+    parseCSVContent(text);
+  };
+  reader.readAsText(file);
+});
 </body>
 </html>
