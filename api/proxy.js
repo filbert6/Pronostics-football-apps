@@ -1,4 +1,4 @@
-  const { url } = req.nextUrl.searchParams;
+  const url = req.nextUrl.searchParams.get('url');
   if (!url) {
     return new Response('URL manquante', { status: 400 });
   }
