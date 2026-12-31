@@ -347,6 +347,28 @@
     return { p1, pX, p2, btts, o15, o25 };
   }
 
+  function renderTopScores(title, matrix, maxG = 5, limit = 3) {
+    const scores = [];
+    for (let i = 0; i <= maxG; i++) {
+      for (let j = 0; j <= maxG; j++) {
+        scores.push({ score: `${i}-${j}`, p: matrix[i][j] });
+      }
+    }
+    scores.sort((a, b) => b.p - a.p);
+
+    const rows = scores.slice(0, limit).map(s =>
+      renderBar(`Score ${s.score}`, s.p, "")
+    ).join("");
+
+    return `
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 10px;">
+      <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;margin-bottom:8px;">
+        ${title}
+      </div>
+      ${rows}
+    `;
+  }
+
   function loadSample() {
     document.getElementById("homeName").value = "Arsenal";
     document.getElementById("awayName").value = "Chelsea";
@@ -372,6 +394,7 @@
     document.getElementById("xgFT").textContent = `${lHomeFT.toFixed(2)} — ${lAwayFT.toFixed(2)}`;
     document.getElementById("xgHT").textContent = `${(lHomeFT / 2).toFixed(2)} — ${(lAwayFT / 2).toFixed(2)}`;
 
+    // --- FIN DU MATCH (FT) ---
     const mFT = buildMatrix(lHomeFT, lAwayFT, 6);
     const sFT = summarizeMatrix(mFT);
 
@@ -382,23 +405,27 @@
       `<hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">` +
       renderBar(`Plus de 1.5 buts (Over 1.5)`, sFT.o15, "green") +
       renderBar(`Plus de 2.5 buts (Over 2.5)`, sFT.o25, "") +
-      renderBar(`Les 2 équipes marquent (BTTS)`, sFT.btts, "green");
+      renderBar(`Les 2 équipes marquent (BTTS)`, sFT.btts, "green") +
+      renderTopScores("Top 3 Scores Exacts (FT)", mFT, 5, 3);
 
+    // --- MI-TEMPS (HT) ---
     const mHT = buildMatrix(lHomeFT / 2, lAwayFT / 2, 4);
     const sHT = summarizeMatrix(mHT);
     document.getElementById("htMarkets").innerHTML =
       renderBar(`1 — Domicile mène à la pause`, sHT.p1, "green") +
       renderBar(`X — Nul à la pause`, sHT.pX, "amber") +
-      renderBar(`2 — Extérieur mène à la pause`, sHT.p2, "");
+      renderBar(`2 — Extérieur mène à la pause`, sHT.p2, "") +
+      renderTopScores("Top 3 Scores Exacts (HT)", mHT, 3, 3);
 
-    const scores = [];
+    // --- SCÉNARIO PRINCIPAL ---
+    const scoresFT = [];
     for (let i = 0; i <= 5; i++) {
       for (let j = 0; j <= 5; j++) {
-        scores.push({ score: `${i}-${j}`, p: mFT[i][j] });
+        scoresFT.push({ score: `${i}-${j}`, p: mFT[i][j] });
       }
     }
-    scores.sort((a, b) => b.p - a.p);
-    document.getElementById("topScenario").textContent = scores[0].score + ` (${fmtPct(scores[0].p)})`;
+    scoresFT.sort((a, b) => b.p - a.p);
+    document.getElementById("topScenario").textContent = scoresFT[0].score + ` (${fmtPct(scoresFT[0].p)})`;
   }
 
   // Fonction commune pour analyser le texte CSV (URL ou fichier local)
