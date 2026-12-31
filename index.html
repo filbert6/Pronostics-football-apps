@@ -449,7 +449,7 @@
       btn.disabled = false;
     }
   }
-
+<input type="file" id="csvFileInput" accept=".csv">
 
   runModel();
 </script>
@@ -464,5 +464,12 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
   };
   reader.readAsText(file);
 });
+    document.getElementById('csvFileInput').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+        console.log("Fichier sélectionné :", file.name);
+    }
+});
+    
 </body>
 </html>
