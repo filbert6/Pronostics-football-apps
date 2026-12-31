@@ -1,4 +1,4 @@
-  const url = new URL(req.url, http://${req.headers.host}).searchParams.get('url');
+  if (!response.ok) { return new Response('Erreur du serveur distant', { status: response.status });
   if (!url) {
     return new Response('URL manquante', { status: 400 });
   }
