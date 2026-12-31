@@ -187,6 +187,19 @@
     .bar.green > div { background: var(--green); }
     .bar.amber > div { background: var(--amber); }
 
+    .section-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0 10px;
+    }
+    .sub-title {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      letter-spacing: 0.04em;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -332,7 +345,7 @@
 
   function summarizeMatrix(m) {
     let p1 = 0, pX = 0, p2 = 0, btts = 0;
-    let o15 = 0, o25 = 0;
+    let o05 = 0, o15 = 0, o25 = 0;
     for (let i = 0; i < m.length; i++) {
       for (let j = 0; j < m[i].length; j++) {
         const p = m[i][j];
@@ -340,11 +353,18 @@
         else if (i === j) pX += p;
         else p2 += p;
         if (i > 0 && j > 0) btts += p;
+        if (i + j > 0.5) o05 += p;
         if (i + j > 1.5) o15 += p;
         if (i + j > 2.5) o25 += p;
       }
     }
-    return { p1, pX, p2, btts, o15, o25 };
+    return {
+      p1, pX, p2,
+      dc1X: p1 + pX,
+      dcX2: pX + p2,
+      dc12: p1 + p2,
+      btts, o05, o15, o25
+    };
   }
 
   function renderTopScores(title, matrix, maxG = 5, limit = 3) {
@@ -361,10 +381,8 @@
     ).join("");
 
     return `
-      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 10px;">
-      <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;margin-bottom:8px;">
-        ${title}
-      </div>
+      <hr class="section-divider">
+      <div class="sub-title">${title}</div>
       ${rows}
     `;
   }
@@ -402,7 +420,13 @@
       renderBar(`1 — Victoire Domicile`, sFT.p1, "green") +
       renderBar(`X — Match nul`, sFT.pX, "amber") +
       renderBar(`2 — Victoire Extérieur`, sFT.p2, "") +
-      `<hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">` +
+      `<hr class="section-divider">` +
+      `<div class="sub-title">Double Chance (FT)</div>` +
+      renderBar(`1X — Domicile ou Nul`, sFT.dc1X, "green") +
+      renderBar(`X2 — Nul ou Extérieur`, sFT.dcX2, "amber") +
+      renderBar(`12 — Domicile ou Extérieur`, sFT.dc12, "") +
+      `<hr class="section-divider">` +
+      `<div class="sub-title">Buts (FT)</div>` +
       renderBar(`Plus de 1.5 buts (Over 1.5)`, sFT.o15, "green") +
       renderBar(`Plus de 2.5 buts (Over 2.5)`, sFT.o25, "") +
       renderBar(`Les 2 équipes marquent (BTTS)`, sFT.btts, "green") +
@@ -411,10 +435,20 @@
     // --- MI-TEMPS (HT) ---
     const mHT = buildMatrix(lHomeFT / 2, lAwayFT / 2, 4);
     const sHT = summarizeMatrix(mHT);
+
     document.getElementById("htMarkets").innerHTML =
       renderBar(`1 — Domicile mène à la pause`, sHT.p1, "green") +
       renderBar(`X — Nul à la pause`, sHT.pX, "amber") +
       renderBar(`2 — Extérieur mène à la pause`, sHT.p2, "") +
+      `<hr class="section-divider">` +
+      `<div class="sub-title">Double Chance (HT)</div>` +
+      renderBar(`1X — Domicile ou Nul (HT)`, sHT.dc1X, "green") +
+      renderBar(`X2 — Nul ou Extérieur (HT)`, sHT.dcX2, "amber") +
+      renderBar(`12 — Domicile ou Extérieur (HT)`, sHT.dc12, "") +
+      `<hr class="section-divider">` +
+      `<div class="sub-title">Buts (HT)</div>` +
+      renderBar(`Plus de 0.5 buts (Over 0.5 HT)`, sHT.o05, "green") +
+      renderBar(`Plus de 1.5 buts (Over 1.5 HT)`, sHT.o15, "") +
       renderTopScores("Top 3 Scores Exacts (HT)", mHT, 3, 3);
 
     // --- SCÉNARIO PRINCIPAL ---
