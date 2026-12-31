@@ -71,9 +71,10 @@
       display: flex;
       gap: 10px;
       flex-wrap: wrap;
+      align-items: center;
     }
 
-    input[type="url"], input[type="text"], input[type="number"] {
+    input[type="url"], input[type="text"], input[type="number"], input[type="file"] {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
@@ -83,9 +84,14 @@
       outline: none;
     }
 
+    input[type="file"] {
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
     input:focus { border-color: var(--accent); }
     .fetch-row input[type="url"] { flex: 1; min-width: 260px; }
-<input type="file" id="csvFile" accept=".csv">
+
     button {
       background: var(--accent);
       color: #041222;
@@ -103,6 +109,21 @@
       background: var(--card-2);
       color: var(--text);
       border: 1px solid var(--border);
+    }
+
+    .local-import {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .local-import label {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .status {
@@ -188,14 +209,20 @@
   </header>
 
   <div class="card">
-    <h2>1. Importer un lien CSV (ex: Football-Data.co.uk)</h2>
+    <h2>1. Importer un lien CSV ou un fichier local</h2>
     <div class="fetch-row">
       <input type="url" id="urlInput" placeholder="Collez l'URL d'un CSV (ex: https://www.football-data.co.uk/mmz4281/2425/E0.csv)" />
       <button id="fetchBtn" onclick="processCSV()">Analyser & Parser le CSV</button>
       <button class="btn-secondary" onclick="loadSample()">Exemple Arsenal-Chelsea</button>
     </div>
+
+    <div class="local-import">
+      <label for="csvFileInput">Ou charger un fichier CSV local :</label>
+      <input type="file" id="csvFileInput" accept=".csv" />
+    </div>
+
     <div id="fetchStatus" class="status">
-      Collez un lien CSV direct ou API. Si CORS bloque, le script utilisera un proxy pour lire les données brutes.
+      Collez un lien CSV direct ou sélectionnez un fichier depuis votre appareil.
     </div>
   </div>
 
@@ -268,7 +295,7 @@
   function factorial(n) {
     if (n <= 1) return 1;
     let res = 1;
-    for(let i = 2; i <= n; i++) res *= i;
+    for (let i = 2; i <= n; i++) res *= i;
     return res;
   }
 
@@ -320,6 +347,19 @@
     return { p1, pX, p2, btts, o15, o25 };
   }
 
+  function loadSample() {
+    document.getElementById("homeName").value = "Arsenal";
+    document.getElementById("awayName").value = "Chelsea";
+    document.getElementById("homeAtt").value = "2.10";
+    document.getElementById("homeDef").value = "0.85";
+    document.getElementById("awayAtt").value = "1.55";
+    document.getElementById("awayDef").value = "1.30";
+    runModel();
+    const status = document.getElementById("fetchStatus");
+    status.className = "status ok";
+    status.textContent = "Exemple Arsenal-Chelsea chargé.";
+  }
+
   function runModel() {
     const homeAtt = Math.max(0.1, parseFloat(document.getElementById("homeAtt").value) || 1.2);
     const homeDef = Math.max(0.1, parseFloat(document.getElementById("homeDef").value) || 1.2);
@@ -330,7 +370,7 @@
     const lAwayFT = (awayAtt + homeDef) / 2;
 
     document.getElementById("xgFT").textContent = `${lHomeFT.toFixed(2)} — ${lAwayFT.toFixed(2)}`;
-    document.getElementById("xgHT").textContent = `${(lHomeFT/2).toFixed(2)} — ${(lAwayFT/2).toFixed(2)}`;
+    document.getElementById("xgHT").textContent = `${(lHomeFT / 2).toFixed(2)} — ${(lAwayFT / 2).toFixed(2)}`;
 
     const mFT = buildMatrix(lHomeFT, lAwayFT, 6);
     const sFT = summarizeMatrix(mFT);
@@ -344,7 +384,7 @@
       renderBar(`Plus de 2.5 buts (Over 2.5)`, sFT.o25, "") +
       renderBar(`Les 2 équipes marquent (BTTS)`, sFT.btts, "green");
 
-    const mHT = buildMatrix(lHomeFT/2, lAwayFT/2, 4);
+    const mHT = buildMatrix(lHomeFT / 2, lAwayFT / 2, 4);
     const sHT = summarizeMatrix(mHT);
     document.getElementById("htMarkets").innerHTML =
       renderBar(`1 — Domicile mène à la pause`, sHT.p1, "green") +
@@ -357,11 +397,73 @@
         scores.push({ score: `${i}-${j}`, p: mFT[i][j] });
       }
     }
-    scores.sort((a,b) => b.p - a.p);
+    scores.sort((a, b) => b.p - a.p);
     document.getElementById("topScenario").textContent = scores[0].score + ` (${fmtPct(scores[0].p)})`;
   }
 
-  // Parse CSV (Football-Data.co.uk format)
+  // Fonction commune pour analyser le texte CSV (URL ou fichier local)
+  function parseCSVContent(csvText) {
+    const status = document.getElementById("fetchStatus");
+    const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+    if (lines.length < 5) throw new Error("Format CSV invalide");
+
+    const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+    const homeIdx = headers.indexOf("HomeTeam");
+    const awayIdx = headers.indexOf("AwayTeam");
+    const fthgIdx = headers.indexOf("FTHG");
+    const ftagIdx = headers.indexOf("FTAG");
+
+    if (homeIdx === -1 || awayIdx === -1 || fthgIdx === -1 || ftagIdx === -1) {
+      throw new Error("Colonnes standards introuvables (HomeTeam, AwayTeam, FTHG, FTAG)");
+    }
+
+    const hTeam = prompt("Entrez le nom exact de l'équipe domicile :", "Arsenal") || "Arsenal";
+    const aTeam = prompt("Entrez le nom exact de l'équipe extérieur :", "Chelsea") || "Chelsea";
+
+    document.getElementById("homeName").value = hTeam;
+    document.getElementById("awayName").value = aTeam;
+
+    let hScored = 0, hConceded = 0, hCount = 0;
+    let aScored = 0, aConceded = 0, aCount = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+      if (cols.length < headers.length) continue;
+
+      const home = cols[homeIdx];
+      const away = cols[awayIdx];
+      const fthg = parseFloat(cols[fthgIdx]);
+      const ftag = parseFloat(cols[ftagIdx]);
+
+      if (isNaN(fthg) || isNaN(ftag)) continue;
+
+      if (home.toLowerCase() === hTeam.toLowerCase()) {
+        hScored += fthg;
+        hConceded += ftag;
+        hCount++;
+      }
+      if (away.toLowerCase() === aTeam.toLowerCase()) {
+        aScored += ftag;
+        aConceded += fthg;
+        aCount++;
+      }
+    }
+
+    if (hCount === 0 || aCount === 0) {
+      throw new Error("Équipes introuvables dans ce fichier CSV.");
+    }
+
+    document.getElementById("homeAtt").value = (hScored / hCount).toFixed(2);
+    document.getElementById("homeDef").value = (hConceded / hCount).toFixed(2);
+    document.getElementById("awayAtt").value = (aScored / aCount).toFixed(2);
+    document.getElementById("awayDef").value = (aConceded / aCount).toFixed(2);
+
+    runModel();
+    status.className = "status ok";
+    status.textContent = `CSV parsé avec succès (${hCount} matchs Dom, ${aCount} matchs Ext analysés).`;
+  }
+
+  // Import depuis une URL
   async function processCSV() {
     const url = document.getElementById("urlInput").value.trim();
     const status = document.getElementById("fetchStatus");
@@ -369,13 +471,13 @@
 
     if (!url) return;
     btn.disabled = true;
+    status.className = "status";
     status.textContent = "Téléchargement & Parsing du CSV...";
 
     try {
       let csvText = "";
       try {
         const res = await fetch('/api/proxy?url=' + encodeURIComponent(url));
-
         if (!res.ok) throw new Error();
         csvText = await res.text();
       } catch {
@@ -383,65 +485,7 @@
         const res = await fetch(proxy);
         csvText = await res.text();
       }
-
-      const lines = csvText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-      if (lines.length < 5) throw new Error("Format CSV invalide");
-
-      const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
-      const homeIdx = headers.indexOf("HomeTeam");
-      const awayIdx = headers.indexOf("AwayTeam");
-      const fthgIdx = headers.indexOf("FTHG");
-      const ftagIdx = headers.indexOf("FTAG");
-
-      if (homeIdx === -1 || awayIdx === -1 || fthgIdx === -1 || ftagIdx === -1) {
-        throw new Error("Colonnes standards introuvables (HomeTeam, AwayTeam, FTHG, FTAG)");
-      }
-
-      // Demander les équipes à analyser
-      const hTeam = prompt("Entrez le nom exact de l'équipe domicile :", "Arsenal") || "Arsenal";
-      const aTeam = prompt("Entrez le nom exact de l'équipe extérieur :", "Chelsea") || "Chelsea";
-
-      document.getElementById("homeName").value = hTeam;
-      document.getElementById("awayName").value = aTeam;
-
-      let hScored = 0, hConceded = 0, hCount = 0;
-      let aScored = 0, aConceded = 0, aCount = 0;
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
-        if (cols.length < headers.length) continue;
-
-        const home = cols[homeIdx];
-        const away = cols[awayIdx];
-        const fthg = parseFloat(cols[fthgIdx]);
-        const ftag = parseFloat(cols[ftagIdx]);
-
-        if (isNaN(fthg) || isNaN(ftag)) continue;
-
-        if (home.toLowerCase() === hTeam.toLowerCase()) {
-          hScored += fthg;
-          hConceded += ftag;
-          hCount++;
-        }
-        if (away.toLowerCase() === aTeam.toLowerCase()) {
-          aScored += ftag;
-          aConceded += fthg;
-          aCount++;
-        }
-      }
-
-      if (hCount === 0 || aCount === 0) {
-        throw new Error("Équipes introuvables dans ce fichier CSV.");
-      }
-
-      document.getElementById("homeAtt").value = (hScored / hCount).toFixed(2);
-      document.getElementById("homeDef").value = (hConceded / hCount).toFixed(2);
-      document.getElementById("awayAtt").value = (aScored / aCount).toFixed(2);
-      document.getElementById("awayDef").value = (aConceded / aCount).toFixed(2);
-
-      runModel();
-      status.className = "status ok";
-      status.textContent = `CSV parsé avec succès (${hCount} matchs Dom, ${aCount} matchs Ext analysés).`;
+      parseCSVContent(csvText);
     } catch (err) {
       status.className = "status err";
       status.textContent = "Erreur : " + (err.message || "Le lien CSV n'a pas pu être parsé.");
@@ -449,27 +493,26 @@
       btn.disabled = false;
     }
   }
-<input type="file" id="csvFileInput" accept=".csv">
+
+  // Import depuis un fichier CSV local
+  document.getElementById('csvFileInput').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    const status = document.getElementById("fetchStatus");
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      try {
+        parseCSVContent(event.target.result);
+      } catch (err) {
+        status.className = "status err";
+        status.textContent = "Erreur : " + (err.message || "Le fichier CSV n'a pas pu être lu.");
+      }
+    };
+    reader.readAsText(file);
+  });
 
   runModel();
 </script>
-  <script>
-document.getElementById('csvFile').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(event) {
-    const text = event.target.result;
-    parseCSVContent(text);
-  };
-  reader.readAsText(file);
-});
-    document.getElementById('csvFileInput').addEventListener('change', function(e) {
-    const file = e.target.files[0];
-    if (file) {
-        console.log("Fichier sélectionné :", file.name);
-    }
-});
-    
 </body>
 </html>
