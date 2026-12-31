@@ -1,16 +1,23 @@
-  if (!response.ok) { return new Response('Erreur du serveur distant', { status: response.status });
+export default async function handler(req, res) {
+  const { url } = req.query;
+
   if (!url) {
-    return new Response('URL manquante', { status: 400 });
+    return res.status(400).send('URL manquante');
   }
 
-  const response = await fetch(url);
-  const data = await response.text();
+  try {
+    const response = await fetch(url);
 
-  return new Response(data, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/csv',
-      'Access-Control-Allow-Origin': '*'
+    if (!response.ok) {
+      return res.status(response.status).send('Erreur du serveur distant');
     }
-  });
+
+    const data = await response.text();
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(200).send(data);
+  } catch (error) {
+    return res.status(500).send('Erreur interne du proxy : ' + error.message);
+  }
 }
